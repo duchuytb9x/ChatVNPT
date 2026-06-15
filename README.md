@@ -1,13 +1,13 @@
-# High Level Design - Internal Chat Platform
+# Thiết kế cấp cao - Nền tảng trò chuyện nội bộ
 
-**Author:** Phan Duc Huy  
-**Role:** Software Architect Candidate  
-**Version:** 2.1 - merged HLD, production-grade reliability and security refinement  
-**Project:** Hệ thống chat - Nền tảng giao tiếp nội bộ VNPT
+**Tác giả:** Phan Đức Huy  
+**Vai trò:** Ứng viên Software Architect  
+**Phiên bản:** 2.2 - bản tiếng Việt, hợp nhất HLD, bổ sung độ tin cậy và bảo mật cấp production  
+**Dự án:** Hệ thống chat - Nền tảng giao tiếp nội bộ VNPT
 
-## 1. Overview
+## 1. Tổng quan
 
-### 1.1 Purpose
+### 1.1 Mục đích
 
 Tài liệu này mô tả thiết kế High Level Design cho hệ thống **Internal Chat Platform** nhằm đáp ứng BRD tuyển dụng vị trí Software Architecture.
 
@@ -21,29 +21,29 @@ Mục tiêu chính:
 - Đảm bảo bảo mật, compliance và khả năng mở rộng.
 - Triển khai theo hướng cloud-native bằng Docker, Kubernetes, Kafka và observability đầy đủ.
 
-### 1.2 Scope
+### 1.2 Phạm vi
 
-In scope:
+Trong phạm vi:
 
 - Chat 1-1 và group chat realtime.
 - WebSocket/WSS cho realtime connection.
 - File/media sharing.
-- Message history và advanced search.
+- Lịch sử tin nhắn và advanced search.
 - Push/email notifications.
 - RBAC và SSO integration.
 - ERP/CRM integration qua API/event.
 - Audit log, monitoring, tracing, alerting.
 - Docker/Kubernetes deployment.
 
-Out of scope:
+Ngoài phạm vi:
 
 - Voice call.
 - Video call.
 - AI assistant/chatbot.
 
-## 2. Business Requirements Mapping
+## 2. Ánh xạ yêu cầu nghiệp vụ
 
-| BR | Requirement | Capability | Proposed Technology |
+| BR | Yêu cầu | Năng lực hệ thống | Công nghệ đề xuất |
 |---|---|---|---|
 | BR-1 | Chat realtime 1-1 và nhóm | Chat Svc, ws-gateway | WebSocket/WSS, Redis presence, Kafka |
 | BR-2 | Lưu trữ và tìm kiếm lịch sử | Chat Svc, Search Svc | PostgreSQL, Elasticsearch/OpenSearch |
@@ -54,9 +54,9 @@ Out of scope:
 | BR-7 | Security compliance | Security controls | ISO 27001, OWASP Top 10, audit log, scan |
 | BR-8 | Scalability | Platform runtime | Docker, Kubernetes HPA, Kafka, Redis |
 
-## 3. Architecture Principles
+## 3. Nguyên tắc kiến trúc
 
-### 3.1 Modular Architecture
+### 3.1 Kiến trúc mô-đun
 
 Hệ thống được thiết kế theo hướng modular, tách domain theo trách nhiệm:
 
@@ -77,7 +77,7 @@ Lý do:
 - Dễ release độc lập.
 - Dễ chuyển từ modular service sang microservices khi quy mô tăng.
 
-### 3.2 Cloud-Native Architecture
+### 3.2 Kiến trúc cloud-native
 
 Hệ thống cần chạy được trên cloud hoặc on-prem Kubernetes:
 
@@ -89,7 +89,7 @@ Hệ thống cần chạy được trên cloud hoặc on-prem Kubernetes:
 - Observability bằng metrics, logs, traces.
 - CI/CD, image scanning, versioned deployment.
 
-### 3.3 Sync Path vs Async Path
+### 3.3 Luồng đồng bộ và luồng bất đồng bộ
 
 Một nguyên tắc quan trọng của hệ thống chat:
 
@@ -108,18 +108,18 @@ Async path:
 Kafka -> Notify Worker / Search Indexer / Media Worker / ERP-CRM Integration Worker
 ```
 
-### 3.4 Reliability Pattern: Transactional Outbox
+### 3.4 Mẫu đảm bảo tin cậy: Transactional Outbox
 
-Kafka events must not be published directly as a best-effort side effect after database commit. The system should use **Transactional Outbox Pattern**:
+Không nên publish Kafka event trực tiếp theo kiểu best-effort sau khi commit database. Hệ thống nên dùng **Transactional Outbox Pattern**:
 
-1. Chat Svc writes business data, for example `messages`, and `outbox_events` in the same PostgreSQL transaction.
-2. Outbox Publisher reads unsent events from PostgreSQL.
-3. Outbox Publisher publishes events to Kafka.
-4. After Kafka ACK, the event is marked as published.
+1. Chat Svc ghi dữ liệu nghiệp vụ, ví dụ `messages`, và `outbox_events` trong cùng một transaction PostgreSQL.
+2. Outbox Publisher đọc các event chưa gửi từ PostgreSQL.
+3. Outbox Publisher publish event lên Kafka.
+4. Sau khi Kafka ACK, event được đánh dấu đã publish.
 
-This prevents the failure case where message data is committed but notification/search never receives the corresponding event.
+Cách này tránh lỗi dữ liệu tin nhắn đã được commit nhưng Notification/Search không nhận được event tương ứng.
 
-## 4. System Context
+## 4. Bối cảnh hệ thống
 
 ```mermaid
 flowchart LR
@@ -143,9 +143,9 @@ flowchart LR
     Platform --> Observability
 ```
 
-Stakeholders:
+Các bên liên quan:
 
-| Stakeholder | Role | Impact on Architecture |
+| Bên liên quan | Vai trò | Tác động đến kiến trúc |
 |---|---|---|
 | Người dùng cuối | Sử dụng chat, tìm kiếm, nhận thông báo | Cần UX realtime, latency thấp, đa nền tảng |
 | Quản lý cấp cao | Quyết định mục tiêu, ngân sách, KPI | Cần availability, scalability, roadmap rõ |
@@ -153,7 +153,7 @@ Stakeholders:
 | Bộ phận bảo mật | Kiểm soát compliance, audit, security | Cần RBAC, encryption, audit log, vulnerability scan |
 | Đối tác ERP/CRM/SSO | Cung cấp API/SDK và dữ liệu tích hợp | Cần adapter, retry, fallback, circuit breaker |
 
-## 5. High-Level Architecture
+## 5. Kiến trúc tổng thể
 
 ```mermaid
 flowchart TB
@@ -205,28 +205,28 @@ flowchart TB
     FileSvc --> Obj
 ```
 
-Layering:
+Phân lớp kiến trúc:
 
-1. **Access Layer:** DNS, WAF, Load Balancer, Ingress, API Gateway.
-2. **Application Layer:** Auth, User, Chat, ws-gateway, File, Search, Notify, Integration, Outbox Publisher.
-3. **Event Layer:** Kafka.
-4. **Data Layer:** PostgreSQL, Redis, Elasticsearch, Object Storage.
-5. **Operations Layer:** CI/CD, Docker, Kubernetes, monitoring, logging, tracing, alerting.
+1. **Lớp truy cập:** DNS, WAF, Load Balancer, Ingress, API Gateway.
+2. **Lớp ứng dụng:** Auth, User, Chat, ws-gateway, File, Search, Notify, Integration, Outbox Publisher.
+3. **Lớp sự kiện:** Kafka.
+4. **Lớp dữ liệu:** PostgreSQL, Redis, Elasticsearch, Object Storage.
+5. **Lớp vận hành:** CI/CD, Docker, Kubernetes, monitoring, logging, tracing, alerting.
 
-## 6. Service Responsibilities
+## 6. Trách nhiệm các service
 
 ### 6.1 API Gateway
 
-Responsibilities:
+Trách nhiệm:
 
-- Route HTTP/WSS traffic.
-- Validate access token.
-- Rate limit.
-- Request validation.
-- Correlation ID injection.
-- Route `/api/*` to REST services and `/ws` to ws-gateway.
+- Điều hướng traffic HTTP/WSS.
+- Kiểm tra access token.
+- Giới hạn tần suất truy cập.
+- Kiểm tra tính hợp lệ của request.
+- Gắn correlation ID để tracing/logging.
+- Điều hướng `/api/*` đến REST services và `/ws` đến ws-gateway.
 
-Suggested technologies:
+Công nghệ đề xuất:
 
 - Kong
 - NGINX Ingress
@@ -235,151 +235,151 @@ Suggested technologies:
 
 ### 6.2 Auth Service
 
-Responsibilities:
+Trách nhiệm:
 
-- SSO/OIDC/SAML integration.
-- JWT issue/validate.
-- Token refresh.
-- Session policy.
-- Device registration for E2EE public keys.
+- Tích hợp SSO/OIDC/SAML.
+- Cấp và kiểm tra JWT.
+- Làm mới token.
+- Quản lý chính sách phiên đăng nhập.
+- Đăng ký thiết bị và public key phục vụ E2EE.
 
-Integrations:
+Tích hợp:
 
 - Active Directory
 - Enterprise SSO Provider
-- KMS/Vault for secrets
+- KMS/Vault quản lý secret
 
 ### 6.3 User Service
 
-Responsibilities:
+Trách nhiệm:
 
-- User profile.
-- Department/organization structure.
-- Role management.
-- Group membership.
-- User preferences: mute, notification, do-not-disturb.
-- RBAC policy source.
+- Quản lý hồ sơ người dùng.
+- Quản lý cơ cấu phòng ban/tổ chức.
+- Quản lý vai trò.
+- Quản lý thành viên nhóm.
+- Quản lý tùy chọn người dùng: tắt thông báo, notification, không làm phiền.
+- Là nguồn chính cho chính sách RBAC.
 
-Storage:
+Lưu trữ:
 
-- PostgreSQL as source of truth.
-- Redis cache for hot membership/presence lookups.
+- PostgreSQL là nguồn dữ liệu chuẩn.
+- Redis cache cho các truy vấn nóng về thành viên/presence.
 
 ### 6.4 ws-gateway
 
-Responsibilities:
+Trách nhiệm:
 
-- Maintain WebSocket connections.
-- Heartbeat/ping-pong.
-- Register presence in Redis.
-- Deliver realtime events to connected clients.
-- Drain connections during rolling update.
+- Duy trì kết nối WebSocket.
+- Heartbeat/ping-pong để phát hiện kết nối lỗi.
+- Ghi nhận trạng thái online/offline trong Redis.
+- Đẩy event realtime đến client đang kết nối.
+- Drain kết nối khi rolling update.
 
-Important:
+Lưu ý quan trọng:
 
-- `ws-gateway` should not own business state.
-- Business validation remains in Chat/User services.
-- Presence state can be temporary; Redis is not source of truth.
+- `ws-gateway` không nên sở hữu trạng thái nghiệp vụ.
+- Kiểm tra nghiệp vụ vẫn thuộc Chat/User services.
+- Presence là trạng thái tạm thời; Redis không phải nguồn dữ liệu chuẩn.
 
 ### 6.5 Chat Service
 
-Responsibilities:
+Trách nhiệm:
 
-- Create conversation.
-- Send message.
-- Validate membership/RBAC.
-- Persist message.
-- Maintain message status and read receipt.
-- Write domain events to `outbox_events`.
+- Tạo cuộc trò chuyện.
+- Gửi tin nhắn.
+- Kiểm tra thành viên/RBAC.
+- Lưu tin nhắn.
+- Quản lý trạng thái tin nhắn và read receipt.
+- Ghi domain event vào `outbox_events`.
 
-Storage:
+Lưu trữ:
 
-- PostgreSQL for conversation/message/receipt.
-- Redis for presence lookup.
-- Transactional outbox for async event propagation.
+- PostgreSQL lưu conversation/message/receipt.
+- Redis phục vụ tra cứu presence.
+- Transactional outbox dùng để phát event bất đồng bộ an toàn.
 
 ### 6.6 Search Service
 
-Responsibilities:
+Trách nhiệm:
 
-- Search message history by keyword/time/sender.
-- Permission filter before returning result.
-- Hydrate search result from PostgreSQL.
+- Tìm kiếm lịch sử tin nhắn theo từ khóa/thời gian/người gửi.
+- Lọc theo quyền trước khi trả kết quả.
+- Lấy dữ liệu chuẩn từ PostgreSQL để trả kết quả.
 
-Storage:
+Lưu trữ:
 
-- Elasticsearch/OpenSearch for index.
-- PostgreSQL for canonical message data.
+- Elasticsearch/OpenSearch dùng làm chỉ mục tìm kiếm.
+- PostgreSQL lưu dữ liệu tin nhắn chuẩn.
 
 ### 6.7 Notification Service
 
-Responsibilities:
+Trách nhiệm:
 
-- Consume `message.created` events.
-- Check user notification preferences.
-- Send push/email notification.
-- De-duplicate events.
-- Retry provider failures.
+- Tiêu thụ event `message.created`.
+- Kiểm tra tùy chọn thông báo của người dùng.
+- Gửi push/email notification.
+- Loại bỏ event trùng lặp.
+- Retry khi provider lỗi.
 
-Integrations:
+Tích hợp:
 
 - FCM/APNs
 - SMTP/Email gateway
 
 ### 6.8 File Service
 
-Responsibilities:
+Trách nhiệm:
 
-- Initialize attachment upload.
-- Generate pre-signed upload/download URLs.
-- Persist attachment metadata.
-- Validate file size/type policy.
-- Mark upload complete and create `attachment.uploaded` outbox event.
+- Khởi tạo upload file đính kèm.
+- Tạo pre-signed URL để upload/download an toàn.
+- Lưu metadata của file đính kèm.
+- Kiểm tra chính sách kích thước/loại file.
+- Đánh dấu upload hoàn tất và tạo outbox event `attachment.uploaded`.
 
-Storage:
+Lưu trữ:
 
-- Object Storage: MinIO/S3 for file binary.
-- PostgreSQL: attachment metadata.
+- Object Storage: MinIO/S3 lưu dữ liệu file binary.
+- PostgreSQL lưu metadata file đính kèm.
 
 ### 6.9 Media Worker
 
-Responsibilities:
+Trách nhiệm:
 
-- Scan uploaded file.
-- Generate thumbnail/transcode if needed.
-- Update attachment status.
+- Quét file đã upload.
+- Tạo thumbnail/chuyển mã nếu cần.
+- Cập nhật trạng thái file đính kèm.
 
-Storage:
+Lưu trữ:
 
 - Object Storage: MinIO/S3.
-- PostgreSQL: attachment metadata.
+- PostgreSQL lưu metadata file đính kèm.
 
 ### 6.10 Outbox Publisher
 
-Responsibilities:
+Trách nhiệm:
 
-- Poll or stream unsent records from `outbox_events`.
-- Publish domain events to Kafka.
-- Mark published events after Kafka ACK.
-- Retry with backoff and expose lag metrics.
+- Poll hoặc stream các bản ghi chưa gửi từ `outbox_events`.
+- Publish domain event lên Kafka.
+- Đánh dấu event đã publish sau khi Kafka ACK.
+- Retry có backoff và expose chỉ số lag.
 
-Reliability:
+Độ tin cậy:
 
-- Events must contain `eventId` for idempotent consumers.
-- Consumers must de-duplicate by `eventId`.
+- Event phải có `eventId` để consumer xử lý idempotent.
+- Consumer phải chống trùng lặp theo `eventId`.
 
 ### 6.11 Integration Service
 
-Responsibilities:
+Trách nhiệm:
 
-- Sync user/org/customer metadata with ERP/CRM.
-- Consume Kafka events for integration.
-- Retry with exponential backoff.
-- Circuit breaker for unstable ERP/CRM APIs.
+- Đồng bộ metadata người dùng/tổ chức/khách hàng với ERP/CRM.
+- Tiêu thụ Kafka event phục vụ tích hợp.
+- Retry theo exponential backoff.
+- Dùng circuit breaker cho API ERP/CRM không ổn định.
 
-## 7. Core Workflows
+## 7. Workflow chính
 
-### 7.1 Login And Open WebSocket
+### 7.1 Đăng nhập và mở kết nối WebSocket
 
 ```mermaid
 sequenceDiagram
@@ -404,7 +404,7 @@ sequenceDiagram
     WS-->>C: WebSocket connected
 ```
 
-### 7.2 Send 1-1 Message
+### 7.2 Gửi tin nhắn 1-1
 
 ```mermaid
 sequenceDiagram
@@ -439,14 +439,14 @@ sequenceDiagram
     Kafka->>Notify: consume message.created and notify offline users
 ```
 
-Design decision:
+Quyết định thiết kế:
 
-- Message must be persisted to PostgreSQL before fan-out.
-- Kafka event is published exactly once logically through Transactional Outbox.
-- Notification and search must not block ACK to sender.
-- Consumers must be idempotent by `eventId`.
+- Tin nhắn phải được lưu vào PostgreSQL trước khi fan-out.
+- Kafka event được publish theo cơ chế exactly-once về mặt logic thông qua Transactional Outbox.
+- Notification và search không được chặn ACK trả về cho người gửi.
+- Consumer phải xử lý idempotent theo `eventId`.
 
-### 7.3 Send Group Message
+### 7.3 Gửi tin nhắn nhóm
 
 ```mermaid
 sequenceDiagram
@@ -480,14 +480,14 @@ sequenceDiagram
     Kafka->>Notify: Notify offline users according to policy
 ```
 
-Group chat rules:
+Quy tắc group chat:
 
-- Do not push notification to sender.
-- Muted members still have message in history but do not receive push.
-- For large groups, fan-out should batch by gateway/session.
-- Membership source of truth is User/PostgreSQL, not Redis.
+- Không gửi push notification cho chính người gửi.
+- Thành viên đã mute vẫn có tin nhắn trong lịch sử nhưng không nhận push.
+- Với nhóm lớn, fan-out nên batch theo gateway/session.
+- Nguồn dữ liệu chuẩn về thành viên là User/PostgreSQL, không phải Redis.
 
-### 7.4 Read Receipt
+### 7.4 Xác nhận đã nhận/đã đọc
 
 ```mermaid
 sequenceDiagram
@@ -513,13 +513,13 @@ sequenceDiagram
     Outbox->>Kafka: publish receipt.updated
 ```
 
-Implementation notes:
+Ghi chú triển khai:
 
-- Receipt update must be idempotent.
-- Group receipt uses `(messageId, userId)` uniqueness.
-- Aggregate read count can be used for large groups.
+- Cập nhật receipt phải idempotent.
+- Receipt nhóm dùng khóa duy nhất `(messageId, userId)`.
+- Với nhóm lớn, có thể dùng số lượng đã đọc dạng aggregate.
 
-### 7.5 File/Media Sharing
+### 7.5 Chia sẻ file/media
 
 ```mermaid
 sequenceDiagram
@@ -545,16 +545,16 @@ sequenceDiagram
     C->>Chat: POST message with attachmentId
 ```
 
-Design decision:
+Quyết định thiết kế:
 
-- Large files should not pass through Chat Svc.
-- File Svc owns upload URL and attachment metadata lifecycle.
-- Chat Svc only references `attachmentId` after attachment is ready or accepted by policy.
-- Object Storage stores binary.
-- PostgreSQL stores metadata.
-- Worker controls scan/transcode status.
+- File lớn không đi qua Chat Svc.
+- File Svc quản lý upload URL và vòng đời metadata file.
+- Chat Svc chỉ tham chiếu `attachmentId` sau khi file sẵn sàng hoặc được policy chấp nhận.
+- Object Storage lưu dữ liệu binary.
+- PostgreSQL lưu metadata.
+- Worker quản lý trạng thái scan/transcode.
 
-### 7.6 Search History
+### 7.6 Tìm kiếm lịch sử chat
 
 ```mermaid
 sequenceDiagram
@@ -577,13 +577,13 @@ sequenceDiagram
     Search-->>C: search results
 ```
 
-Important:
+Lưu ý quan trọng:
 
-- Elasticsearch is an index, not source of truth.
-- Search result must be permission-filtered.
-- With full E2EE, server-side plaintext search becomes limited.
+- Elasticsearch là chỉ mục tìm kiếm, không phải nguồn dữ liệu chuẩn.
+- Kết quả tìm kiếm phải được lọc theo quyền.
+- Với E2EE đầy đủ, tìm kiếm plaintext phía server sẽ bị hạn chế.
 
-### 7.7 Notification
+### 7.7 Thông báo
 
 ```mermaid
 sequenceDiagram
@@ -606,11 +606,11 @@ sequenceDiagram
     end
 ```
 
-## 8. Data Model
+## 8. Mô hình dữ liệu
 
-### 8.1 Core Entities
+### 8.1 Thực thể chính
 
-| Entity | Purpose | Storage |
+| Thực thể | Mục đích | Lưu trữ |
 |---|---|---|
 | User | User identity, SSO mapping, status | PostgreSQL |
 | Department | Organization hierarchy | PostgreSQL |
@@ -623,7 +623,7 @@ sequenceDiagram
 | AuditLog | Compliance evidence | PostgreSQL/log archive |
 | OutboxEvent | Reliable event publication to Kafka | PostgreSQL, Kafka |
 
-### 8.2 Suggested Tables
+### 8.2 Bảng dữ liệu đề xuất
 
 ```text
 users(
@@ -667,7 +667,7 @@ outbox_events(
 )
 ```
 
-### 8.3 Idempotency, Index And Partition Strategy
+### 8.3 Chiến lược idempotency, index và partition
 
 Idempotency:
 
@@ -676,7 +676,7 @@ Idempotency:
 - Consumers must store processed `eventId` or use idempotent upsert.
 - Receipt update should use unique key `(message_id, user_id)`.
 
-Indexes:
+Index:
 
 - `messages(conversation_id, created_at desc)` for history pagination.
 - `messages(sender_id, created_at desc)` for sender filter.
@@ -685,26 +685,26 @@ Indexes:
 - `attachments(message_id)` for message attachment lookup.
 - `outbox_events(status, created_at)` for publisher polling.
 
-Partitioning:
+Partition:
 
 - Partition large `messages` table by time, for example monthly, or by hash of `conversation_id` depending on workload.
 - Keep hot partitions indexed and archive cold partitions according to retention policy.
 - Elasticsearch index should be time-based or conversation-sharded for scalable reindexing.
 
-### 8.4 Data Storage Decision
+### 8.4 Quyết định lưu trữ dữ liệu
 
-| Data Type | Source of Truth | Read Optimization |
+| Loại dữ liệu | Nguồn dữ liệu chuẩn | Tối ưu đọc |
 |---|---|---|
-| Message history | PostgreSQL | Elasticsearch |
+| Lịch sử tin nhắn | PostgreSQL | Elasticsearch |
 | Presence | Redis TTL | None |
-| Conversation membership | PostgreSQL | Redis cache |
-| File binary | Object Storage | CDN/internal cache if allowed |
+| Thành viên cuộc trò chuyện | PostgreSQL | Redis cache |
+| Dữ liệu file binary | Object Storage | CDN/internal cache if allowed |
 | Audit event | PostgreSQL/log archive | SIEM |
 | Domain event | PostgreSQL outbox | Kafka |
 
-## 9. Security Architecture
+## 9. Kiến trúc bảo mật
 
-### 9.1 Authentication
+### 9.1 Xác thực
 
 - OAuth2/OpenID Connect.
 - SSO/Active Directory integration.
@@ -712,27 +712,27 @@ Partitioning:
 - Refresh token rotation.
 - Device/session management.
 
-### 9.2 Authorization
+### 9.2 Phân quyền
 
 - RBAC by role.
-- Conversation membership check.
+- Thành viên cuộc trò chuyện check.
 - Admin/security operations require elevated permission.
-- Search API must filter by allowed conversation.
+- Search API phải lọc theo các cuộc trò chuyện mà người dùng được phép truy cập.
 
-### 9.3 Transport Security
+### 9.3 Bảo mật đường truyền
 
-- Public traffic: HTTPS/WSS with TLS 1.3.
-- Internal service-to-service traffic: mTLS where supported.
-- Certificates managed by cert-manager or enterprise PKI.
+- Traffic từ bên ngoài: HTTPS/WSS với TLS 1.3.
+- Traffic nội bộ giữa các service: dùng mTLS khi hạ tầng hỗ trợ.
+- Chứng chỉ được quản lý bằng cert-manager hoặc PKI doanh nghiệp.
 
-### 9.4 Data Protection
+### 9.4 Bảo vệ dữ liệu
 
-- Encryption at rest for PostgreSQL, Object Storage, Elasticsearch.
-- Secret management through Vault/KMS/Kubernetes Secret with rotation.
-- Audit logging for admin/security-sensitive actions.
-- Vulnerability scanning in CI/CD.
+- Mã hóa dữ liệu khi lưu trữ cho PostgreSQL, Object Storage và Elasticsearch.
+- Quản lý secret qua Vault/KMS/Kubernetes Secret và có cơ chế rotation.
+- Ghi audit log cho các thao tác quản trị hoặc nhạy cảm về bảo mật.
+- Quét lỗ hổng bảo mật trong pipeline CI/CD.
 
-### 9.5 E2EE Consideration
+### 9.5 Cân nhắc về E2EE
 
 BR-5 yêu cầu End-to-End Encryption, trong khi BR-2 yêu cầu full-text search. Hai yêu cầu này có tradeoff quan trọng.
 
@@ -743,29 +743,29 @@ flowchart LR
     NoPlain --> LimitedSearch["Server-side plaintext search limited"]
 ```
 
-Recommended approach:
+Cách tiếp cận đề xuất:
 
-The proposed architecture uses **hybrid conversation security mode**:
+Kiến trúc đề xuất sử dụng **mô hình bảo mật hội thoại kết hợp**:
 
-| Mode | Use Case | Message Storage | Search Capability |
+| Chế độ | Trường hợp sử dụng | Lưu trữ tin nhắn | Khả năng tìm kiếm |
 |---|---|---|---|
-| Standard Enterprise Mode | Normal internal chat requiring full-text search and compliance audit | Server-side encrypted at rest, plaintext available only inside trusted service boundary | Full server-side search |
-| High-Sensitivity E2EE Mode | Confidential conversation requiring BR-5 strict E2EE | Client-side ciphertext, server stores ciphertext and minimal metadata | Metadata search only; plaintext search is client-side or unavailable |
+| Standard Enterprise Mode | Chat nội bộ thông thường, cần tìm kiếm toàn văn và audit tuân thủ | Dữ liệu được mã hóa khi lưu trữ; plaintext chỉ tồn tại trong biên dịch vụ tin cậy | Tìm kiếm toàn văn phía server |
+| High-Sensitivity E2EE Mode | Hội thoại nhạy cảm, yêu cầu E2EE nghiêm ngặt theo BR-5 | Client mã hóa trước khi gửi; server chỉ lưu ciphertext và metadata tối thiểu | Chỉ tìm kiếm metadata; tìm kiếm plaintext thực hiện phía client hoặc không hỗ trợ |
 
-Baseline controls for both modes:
+Kiểm soát nền tảng cho cả hai chế độ:
 
-- Always enforce TLS 1.3 in transit.
-- Always encrypt data at rest.
-- Always use RBAC, audit logging and secret rotation.
-- For E2EE mode, client encrypts before send and server must not read plaintext.
+- Luôn dùng TLS 1.3 cho dữ liệu truyền trên mạng.
+- Luôn mã hóa dữ liệu khi lưu trữ.
+- Luôn áp dụng RBAC, audit logging và secret rotation.
+- Với chế độ E2EE, client mã hóa trước khi gửi và server không được đọc plaintext.
 
-SA decision:
+Quyết định kiến trúc:
 
-- The platform supports BR-5 through **High-Sensitivity E2EE Mode**.
-- Full-text server-side search is available only for Standard Enterprise Mode.
-- Product/business owner must explicitly decide which conversations require strict E2EE because it limits server-side search, DLP and eDiscovery.
+- Nền tảng đáp ứng BR-5 thông qua **High-Sensitivity E2EE Mode**.
+- Tìm kiếm toàn văn phía server chỉ áp dụng cho Standard Enterprise Mode.
+- Product/business owner cần quyết định rõ loại hội thoại nào bắt buộc dùng E2EE nghiêm ngặt, vì chế độ này giới hạn tìm kiếm phía server, DLP và eDiscovery.
 
-### 9.6 E2EE Dev Flow
+### 9.6 Luồng kỹ thuật E2EE
 
 ```mermaid
 sequenceDiagram
@@ -785,7 +785,7 @@ sequenceDiagram
     B->>B: Decrypt locally
 ```
 
-Server may know:
+Server có thể biết:
 
 - conversationId
 - senderId
@@ -795,16 +795,16 @@ Server may know:
 - delivery/read receipt
 - audit trail
 
-Server must not know in full E2EE mode:
+Ở chế độ E2EE đầy đủ, server không được biết:
 
-- plaintext message
-- private keys
-- unwrapped conversation key
-- raw file content if client-side encrypted
+- nội dung tin nhắn dạng plaintext
+- private key
+- conversation key sau khi giải bọc
+- nội dung file gốc nếu file được mã hóa phía client
 
-## 10. Deployment Architecture
+## 10. Kiến trúc triển khai
 
-### 10.1 Kubernetes Topology
+### 10.1 Topology Kubernetes
 
 ```mermaid
 flowchart TB
@@ -852,21 +852,21 @@ flowchart TB
     IntegrationWorker --> Kafka
 ```
 
-### 10.2 Kubernetes Objects
+### 10.2 Kubernetes objects
 
-| Concern | Kubernetes Object |
+| Nhu cầu | Kubernetes object |
 |---|---|
-| Service runtime | Deployment |
-| Internal routing | Service |
-| External routing | Ingress |
-| Config | ConfigMap |
-| Secrets | Secret / ExternalSecret |
-| Scaling | HPA |
-| Availability | PodDisruptionBudget |
-| Isolation | Namespace, NetworkPolicy |
-| Security identity | ServiceAccount, RBAC |
+| Runtime của service | Deployment |
+| Định tuyến nội bộ | Service |
+| Định tuyến bên ngoài | Ingress |
+| Cấu hình | ConfigMap |
+| Secret | Secret / ExternalSecret |
+| Mở rộng | HPA |
+| Tính sẵn sàng | PodDisruptionBudget |
+| Cô lập | Namespace, NetworkPolicy |
+| Định danh bảo mật | ServiceAccount, RBAC |
 
-### 10.3 Docker And CI/CD
+### 10.3 Docker và CI/CD
 
 ```mermaid
 flowchart LR
@@ -881,18 +881,18 @@ flowchart LR
     Code --> CI --> Test --> Image --> Registry --> Helm --> K8s
 ```
 
-CI/CD requirements:
+Yêu cầu CI/CD:
 
-- Build minimal Docker images.
-- Run unit/API tests.
-- Run SAST/dependency/image scan.
-- Push versioned image to registry.
-- Deploy with Helm/Kustomize.
-- Support rollback/canary.
+- Build Docker image tối giản.
+- Chạy unit test/API test.
+- Chạy SAST, dependency scan và image scan.
+- Push image có version lên container registry.
+- Triển khai bằng Helm/Kustomize.
+- Hỗ trợ rollback/canary deployment.
 
-## 11. Scalability And Realtime Design
+## 11. Thiết kế mở rộng và realtime
 
-### 11.1 WebSocket Scaling
+### 11.1 Mở rộng WebSocket
 
 ```mermaid
 flowchart LR
@@ -911,54 +911,54 @@ flowchart LR
     Fanout --> Kafka
 ```
 
-Scaling rules:
+Quy tắc mở rộng:
 
-- Scale `ws-gateway` by active connections, CPU, memory and RPS.
-- Scale API services by CPU/RPS/latency.
-- Scale workers by Kafka lag.
-- Redis presence maps user/session to gateway pod.
-- Sticky session can optimize but must not be source of truth.
+- Scale `ws-gateway` theo số kết nối đang hoạt động, CPU, memory và RPS.
+- Scale API service theo CPU/RPS/latency.
+- Scale worker theo Kafka lag.
+- Redis presence ánh xạ user/session đến gateway pod.
+- Sticky session có thể tối ưu hiệu năng nhưng không được là nguồn dữ liệu chuẩn.
 
-### 11.2 Latency Control
+### 11.2 Kiểm soát độ trễ
 
-To achieve latency ≤200ms:
+Để đạt latency ≤200ms:
 
-- Avoid ERP/CRM/Search in critical path.
-- Commit message to PostgreSQL before ACK.
-- Push notification and search indexing async via Kafka.
-- Cache hot membership/presence in Redis.
-- Use connection pooling for PostgreSQL.
-- Keep payload small; upload file separately.
+- Tránh gọi ERP/CRM/Search trong critical path.
+- Commit tin nhắn vào PostgreSQL trước khi trả ACK.
+- Push notification và search indexing xử lý bất đồng bộ qua Kafka.
+- Cache membership/presence nóng trong Redis.
+- Dùng connection pooling cho PostgreSQL.
+- Giữ payload nhỏ; file upload theo luồng riêng.
 
-## 12. Non-Functional Requirements Mapping
+## 12. Ánh xạ yêu cầu phi chức năng
 
-| Requirement | Architecture Solution |
+| Yêu cầu | Giải pháp kiến trúc |
 |---|---|
-| Latency ≤200ms | WebSocket/WSS, short sync path, Redis presence, async Kafka |
-| ≥10,000 concurrent users | Horizontal scale ws-gateway, HPA, Redis Cluster |
-| Availability ≥99.9% | Multi-replica workloads, probes, PDB, HA database/broker |
-| Security | TLS 1.3, mTLS, encryption at rest, RBAC, audit log |
-| Compliance | ISO 27001 controls, OWASP Top 10, vulnerability scan, audit evidence |
-| Scalability | Docker/Kubernetes, Kafka event backbone, worker scaling |
-| Maintainability | Modular services, CI/CD, observability, versioned APIs |
-| Search Performance | Elasticsearch/OpenSearch index with PostgreSQL source of truth |
+| Latency ≤200ms | WebSocket/WSS, sync path ngắn, Redis presence, Kafka async |
+| ≥10.000 người dùng đồng thời | Scale ngang ws-gateway, HPA, Redis Cluster |
+| Availability ≥99.9% | Workload nhiều replica, probes, PDB, database/broker HA |
+| Bảo mật | TLS 1.3, mTLS, encryption at rest, RBAC, audit log |
+| Tuân thủ | ISO 27001 controls, OWASP Top 10, vulnerability scan, audit evidence |
+| Khả năng mở rộng | Docker/Kubernetes, Kafka event backbone, worker scaling |
+| Khả năng bảo trì | Modular services, CI/CD, observability, versioned APIs |
+| Hiệu năng tìm kiếm | Elasticsearch/OpenSearch làm index, PostgreSQL là nguồn dữ liệu chuẩn |
 
 ## 13. Observability
 
 ### 13.1 Metrics
 
-Key metrics:
+Chỉ số chính:
 
-- WebSocket active connections.
-- Message send latency p95/p99.
-- API RPS and error rate.
-- PostgreSQL latency.
+- Số kết nối WebSocket đang hoạt động.
+- Latency gửi tin nhắn p95/p99.
+- API RPS và tỷ lệ lỗi.
+- Latency PostgreSQL.
 - Kafka consumer lag.
-- Notification success/failure.
-- Search indexing lag.
-- Pod restart count.
+- Tỷ lệ notification thành công/thất bại.
+- Độ trễ indexing tìm kiếm.
+- Số lần pod restart.
 
-Tools:
+Công cụ:
 
 - Prometheus
 - Grafana
@@ -966,24 +966,24 @@ Tools:
 
 ### 13.2 Logs
 
-Log fields:
+Trường log:
 
 - requestId / correlationId
 - userId
 - conversationId
 - messageId
-- service name
-- error code
+- tên service
+- mã lỗi
 - latency
 
-Tools:
+Công cụ:
 
 - Loki
 - ELK/OpenSearch Logs
 
 ### 13.3 Tracing
 
-Use OpenTelemetry for:
+Sử dụng OpenTelemetry cho:
 
 ```text
 Ingress -> API Gateway -> Chat Svc -> PostgreSQL -> Kafka -> Worker
@@ -991,196 +991,196 @@ Ingress -> API Gateway -> Chat Svc -> PostgreSQL -> Kafka -> Worker
 
 ### 13.4 Alerts
 
-Alert examples:
+Ví dụ cảnh báo:
 
-- Message latency p95 > threshold.
-- Kafka lag increasing.
-- PostgreSQL connection saturation.
-- WebSocket reconnect spike.
-- Notification provider failure.
-- Error budget burn rate.
+- Latency tin nhắn p95 vượt ngưỡng.
+- Kafka lag tăng liên tục.
+- Kết nối PostgreSQL bị bão hòa.
+- Số lượng WebSocket reconnect tăng đột biến.
+- Provider notification lỗi.
+- Error budget burn rate tăng cao.
 
-## 14. Reliability And Availability
+## 14. Độ tin cậy và tính sẵn sàng
 
-Controls:
+Biện pháp:
 
-- HPA for services and workers.
+- HPA cho service và worker.
 - Readiness/liveness/startup probes.
 - PodDisruptionBudget.
-- Pod anti-affinity across nodes/zones.
-- Graceful shutdown for WebSocket draining.
-- Retry with backoff for external APIs.
-- Circuit breaker for ERP/CRM.
-- Backup and restore drill for PostgreSQL/Object Storage.
+- Pod anti-affinity trên nhiều node/zone.
+- Graceful shutdown để drain kết nối WebSocket.
+- Retry có backoff cho API bên ngoài.
+- Circuit breaker cho ERP/CRM.
+- Diễn tập backup/restore cho PostgreSQL/Object Storage.
 - Rolling update/canary deployment.
 
-Important:
+Lưu ý quan trọng:
 
-Kubernetes alone does not guarantee 99.9%. Availability depends on application health checks, HA data services, deployment strategy, monitoring and operational discipline.
+Chỉ riêng Kubernetes không đảm bảo 99.9%. Tính sẵn sàng phụ thuộc vào health check của ứng dụng, data service có HA, chiến lược deployment, monitoring và kỷ luật vận hành.
 
-## 15. Risks And Mitigation
+## 15. Rủi ro và phương án giảm thiểu
 
-| Risk | Description | Mitigation |
+| Rủi ro | Mô tả | Giảm thiểu |
 |---|---|---|
-| R1 | Data security issue | Security audit, PenTest, encryption, audit log |
-| R2 | High latency | Short sync path, Redis cache, WebSocket, Kafka async |
-| R3 | Scaling issue | HPA, Kafka, Redis Cluster, stateless services |
-| R4 | ERP/CRM/SSO API instability | Retry, fallback, circuit breaker, async integration |
-| R5 | E2EE conflicts with search | Define encryption/search tradeoff clearly |
-| R6 | WebSocket deployment disruption | Graceful shutdown, connection drain, rolling update |
-| R7 | Notification duplication | Idempotency key and event de-dup |
-| R8 | Search index stale | Monitor indexing lag, reindex job |
+| R1 | Rủi ro bảo mật dữ liệu | Security audit, PenTest, mã hóa, audit log |
+| R2 | Latency cao | Sync path ngắn, Redis cache, WebSocket, Kafka async |
+| R3 | Khó mở rộng | HPA, Kafka, Redis Cluster, stateless services |
+| R4 | API ERP/CRM/SSO không ổn định | Retry, fallback, circuit breaker, async integration |
+| R5 | E2EE xung đột với tìm kiếm | Làm rõ trade-off giữa mã hóa và tìm kiếm |
+| R6 | Gián đoạn WebSocket khi deploy | Graceful shutdown, connection drain, rolling update |
+| R7 | Notification bị trùng | Idempotency key và event de-dup |
+| R8 | Search index bị stale | Theo dõi indexing lag, có reindex job |
 
 ## 16. Architecture Decision Records
 
-### ADR-01: Use WebSocket/WSS For Realtime Messaging
+### ADR-01: Sử dụng WebSocket/WSS cho realtime messaging
 
-Decision:
+Quyết định:
 
-- Use WebSocket over TLS for realtime messaging.
+- Sử dụng WebSocket qua TLS cho realtime messaging.
 
-Rationale:
+Lý do:
 
-- Bidirectional communication is required for chat, delivery/read receipt and presence.
-- Polling increases latency and server load.
+- Chat, delivery/read receipt và presence cần giao tiếp hai chiều.
+- Polling làm tăng latency và tải server.
 
-Consequence:
+Hệ quả:
 
-- Need ws-gateway, heartbeat, connection draining and scaling by active connections.
+- Cần ws-gateway, heartbeat, connection draining và scale theo số kết nối đang hoạt động.
 
-### ADR-02: Use PostgreSQL As Message Source Of Truth
+### ADR-02: Sử dụng PostgreSQL làm nguồn dữ liệu chuẩn cho message
 
-Decision:
+Quyết định:
 
-- Persist conversation, message, receipt and attachment metadata in PostgreSQL.
+- Lưu conversation, message, receipt và attachment metadata trong PostgreSQL.
 
-Rationale:
+Lý do:
 
-- Strong consistency is required for message history and audit.
-- Relational model fits membership, receipts and RBAC checks.
+- Lịch sử tin nhắn và audit cần tính nhất quán cao.
+- Mô hình quan hệ phù hợp cho membership, receipt và kiểm tra RBAC.
 
-Consequence:
+Hệ quả:
 
-- Need partition/index strategy for large message tables.
+- Cần chiến lược partition/index cho bảng message lớn.
 
-### ADR-03: Use Kafka For Async Processing
+### ADR-03: Sử dụng Kafka cho xử lý bất đồng bộ
 
-Decision:
+Quyết định:
 
-- Use Kafka as event backbone for notification, search indexing, media processing and integration.
+- Sử dụng Kafka làm event backbone cho notification, search indexing, media processing và integration.
 
-Rationale:
+Lý do:
 
-- Keeps realtime path short.
-- Provides buffering and retry for downstream systems.
+- Giữ realtime path ngắn.
+- Cung cấp buffering và retry cho các hệ thống downstream.
 
-Consequence:
+Hệ quả:
 
-- Need consumer idempotency, lag monitoring and outbox publisher.
+- Cần consumer idempotency, lag monitoring và outbox publisher.
 
-### ADR-04: Use Transactional Outbox
+### ADR-04: Sử dụng Transactional Outbox
 
-Decision:
+Quyết định:
 
-- Chat/File services write outbox events in PostgreSQL transaction; Outbox Publisher publishes to Kafka.
+- Chat/File services ghi outbox event trong transaction PostgreSQL; Outbox Publisher publish lên Kafka.
 
-Rationale:
+Lý do:
 
-- Prevents committed message without corresponding Kafka event.
+- Tránh trường hợp message đã commit nhưng không có Kafka event tương ứng.
 
-Consequence:
+Hệ quả:
 
-- Need `outbox_events` table, publisher worker and operational alert on outbox lag.
+- Cần bảng `outbox_events`, publisher worker và alert vận hành cho outbox lag.
 
-### ADR-05: Use Hybrid Encryption Mode
+### ADR-05: Sử dụng mô hình mã hóa kết hợp
 
-Decision:
+Quyết định:
 
-- Support Standard Enterprise Mode for searchable chat and High-Sensitivity E2EE Mode for strict confidential conversations.
+- Hỗ trợ Standard Enterprise Mode cho chat cần tìm kiếm và High-Sensitivity E2EE Mode cho hội thoại bí mật nghiêm ngặt.
 
-Rationale:
+Lý do:
 
-- Full E2EE conflicts with server-side full-text search, DLP and eDiscovery.
+- Full E2EE xung đột với tìm kiếm toàn văn phía server, DLP và eDiscovery.
 
-Consequence:
+Hệ quả:
 
-- Product policy must define which conversation type uses which security mode.
+- Product policy phải xác định loại hội thoại nào dùng chế độ bảo mật nào.
 
-## 17. Capacity Estimate
+## 17. Ước lượng năng lực hệ thống
 
-Initial sizing assumption for 10,000 concurrent users:
+Giả định sizing ban đầu cho 10.000 người dùng đồng thời:
 
-| Component | Initial Estimate | Scaling Signal |
+| Thành phần | Ước lượng ban đầu | Tín hiệu scale |
 |---|---:|---|
-| API Gateway | 2-3 replicas | RPS, p95 latency, CPU |
-| ws-gateway | 4-6 replicas | active connections per pod, reconnect rate |
-| Chat Svc | 3-5 replicas | send-message RPS, p95 latency |
-| User/Auth Svc | 2-3 replicas each | login/profile RPS, CPU |
-| Notify Worker | 2-4 replicas | Kafka lag, provider latency |
-| Search Indexer | 2-4 replicas | Kafka lag, indexing delay |
-| Outbox Publisher | 2 replicas | outbox lag, publish error rate |
-| PostgreSQL | HA primary + replica | write latency, connection count, disk IOPS |
-| Redis | 3-node cluster | memory, ops/sec, eviction |
-| Kafka | 3 brokers | partition throughput, broker disk/network |
-| Elasticsearch | 3 data nodes | query latency, indexing latency |
+| API Gateway | 2-3 replicas | RPS, latency p95, CPU |
+| ws-gateway | 4-6 replicas | Số kết nối active mỗi pod, tỷ lệ reconnect |
+| Chat Svc | 3-5 replicas | RPS gửi tin nhắn, latency p95 |
+| User/Auth Svc | 2-3 replicas mỗi service | RPS login/profile, CPU |
+| Notify Worker | 2-4 replicas | Kafka lag, latency provider |
+| Search Indexer | 2-4 replicas | Kafka lag, độ trễ indexing |
+| Outbox Publisher | 2 replicas | Outbox lag, tỷ lệ lỗi publish |
+| PostgreSQL | HA primary + replica | Latency ghi, số kết nối, disk IOPS |
+| Redis | Cluster 3 node | Memory, ops/sec, eviction |
+| Kafka | 3 brokers | Throughput partition, disk/network của broker |
+| Elasticsearch | 3 data nodes | Latency truy vấn, latency indexing |
 
-Kafka partition guidance:
+Gợi ý partition Kafka:
 
-- Start with 12-24 partitions for `message.created` depending on throughput.
-- Partition by `conversationId` if ordering per conversation is required.
-- Consumers must process idempotently because retry/rebalance can re-deliver events.
+- Bắt đầu với 12-24 partitions cho `message.created`, tùy throughput.
+- Partition theo `conversationId` nếu cần đảm bảo thứ tự trong từng hội thoại.
+- Consumer phải xử lý idempotent vì retry/rebalance có thể phát lại event.
 
-Database guidance:
+Gợi ý database:
 
-- Use connection pooling.
-- Partition `messages` by time or conversation hash.
-- Archive cold message partitions according to retention policy.
+- Dùng connection pooling.
+- Partition bảng `messages` theo thời gian hoặc hash của conversation.
+- Archive các partition message lạnh theo retention policy.
 
-## 18. Failure Scenarios
+## 18. Kịch bản lỗi
 
-| Scenario | Expected Behavior | Mitigation |
+| Kịch bản | Hành vi mong đợi | Giảm thiểu |
 |---|---|---|
-| Kafka unavailable | Message still persists; outbox accumulates pending events | Alert outbox lag, retry publish, scale/restore Kafka |
-| PostgreSQL primary failover | Writes pause briefly, reads may continue from replica where safe | HA PostgreSQL, connection retry, readiness checks |
-| Redis unavailable | Presence/fan-out degraded; message history remains safe | Fallback to offline notification, Redis HA, TTL rebuild |
-| SSO unavailable | Existing sessions continue; new login may fail | Token cache, graceful error, SSO circuit breaker |
-| ERP/CRM unavailable | Chat continues; integration events retry async | Kafka retry topic, circuit breaker, dead-letter queue |
-| Push provider unavailable | Message delivery remains unaffected; notification retries | Retry/backoff, fallback email if policy allows |
-| Elasticsearch unavailable | Chat continues; search degraded/stale | Reindex from Kafka/outbox or PostgreSQL after recovery |
-| ws-gateway pod restart | Clients reconnect; presence TTL refreshes | Graceful shutdown, connection drain, pod anti-affinity |
+| Kafka unavailable | Tin nhắn vẫn được lưu; outbox tích lũy event chờ publish | Cảnh báo outbox lag, retry publish, scale/restore Kafka |
+| PostgreSQL primary failover | Ghi dữ liệu tạm dừng ngắn; đọc có thể tiếp tục từ replica nếu an toàn | HA PostgreSQL, connection retry, readiness checks |
+| Redis unavailable | Presence/fan-out suy giảm; lịch sử tin nhắn vẫn an toàn | Fallback sang offline notification, Redis HA, rebuild TTL |
+| SSO unavailable | Session hiện tại vẫn tiếp tục; đăng nhập mới có thể lỗi | Token cache, graceful error, SSO circuit breaker |
+| ERP/CRM unavailable | Chat vẫn hoạt động; integration event retry bất đồng bộ | Kafka retry topic, circuit breaker, dead-letter queue |
+| Push provider unavailable | Gửi tin nhắn không bị ảnh hưởng; notification sẽ retry | Retry/backoff, fallback email nếu policy cho phép |
+| Elasticsearch unavailable | Chat vẫn hoạt động; tìm kiếm bị suy giảm hoặc stale | Reindex từ Kafka/outbox hoặc PostgreSQL sau khi phục hồi |
+| ws-gateway pod restart | Client reconnect; presence TTL được refresh | Graceful shutdown, connection drain, pod anti-affinity |
 
-## 19. Threat Model
+## 19. Mô hình đe dọa
 
-| Threat | Example | Control |
+| Mối đe dọa | Ví dụ | Kiểm soát |
 |---|---|---|
-| Spoofing | Attacker sends message as another user | OIDC/JWT validation, mTLS internal, audit log |
-| Token replay | Stolen token reused | Short-lived access token, refresh rotation, device/session revoke |
-| Unauthorized conversation access | User searches/reads room they are not member of | Membership check in Chat/Search Svc, RBAC policy |
-| Message tampering | Payload modified in transit | TLS/WSS, request signature where required, audit trail |
-| Data leakage | Logs expose message content | Log redaction, no plaintext in logs, restricted log access |
-| Privilege escalation | Normal user calls admin API | API Gateway policy, service RBAC, authorization tests |
-| Secret exposure | DB/Kafka credentials leaked | Vault/KMS, secret rotation, least privilege ServiceAccount |
-| DDoS / abuse | WebSocket connection flood | WAF, rate limit, connection quota, autoscaling |
-| Malware upload | Attachment contains malicious file | File type policy, virus scan, quarantine status |
+| Giả mạo danh tính | Kẻ tấn công gửi tin nhắn dưới danh nghĩa người dùng khác | Kiểm tra OIDC/JWT, mTLS nội bộ, audit log |
+| Replay token | Token bị đánh cắp được tái sử dụng | Access token ngắn hạn, refresh token rotation, thu hồi device/session |
+| Truy cập hội thoại trái phép | Người dùng tìm kiếm/đọc phòng chat không thuộc quyền | Kiểm tra membership ở Chat/Search Svc, RBAC policy |
+| Sửa đổi tin nhắn | Payload bị sửa trong quá trình truyền | TLS/WSS, request signature khi cần, audit trail |
+| Rò rỉ dữ liệu | Log làm lộ nội dung tin nhắn | Log redaction, không ghi plaintext vào log, hạn chế quyền truy cập log |
+| Leo thang đặc quyền | User thường gọi API quản trị | API Gateway policy, service RBAC, authorization tests |
+| Lộ secret | Credential DB/Kafka bị lộ | Vault/KMS, secret rotation, ServiceAccount theo least privilege |
+| DDoS / abuse | Flood kết nối WebSocket | WAF, rate limit, quota kết nối, autoscaling |
+| Upload mã độc | File đính kèm chứa mã độc | Chính sách loại file, virus scan, quarantine status |
 
-## 20. Implementation Checklist
+## 20. Checklist triển khai
 
-| Module | Developer Tasks | Storage/Event |
+| Module | Việc cần làm của developer | Storage/Event |
 |---|---|---|
-| Auth Svc | SSO/OIDC login, JWT validation, token refresh | Redis session cache if needed |
-| User Svc | Profile, role, group membership, preferences | PostgreSQL |
-| ws-gateway | WebSocket connect, heartbeat, realtime delivery | Redis presence |
-| Chat Svc | Send message, validate membership, persist message, receipt, write outbox event | PostgreSQL, Outbox |
-| File Svc | Attachment init/complete, pre-signed URL, metadata lifecycle | PostgreSQL, Object Storage, Outbox |
-| Search Svc | Search API, permission filter, result hydration | Elasticsearch, PostgreSQL |
-| Notify Svc | Push/email policy, retry, de-dup | Kafka, provider APIs |
-| Media Worker | Scan file, thumbnail/transcode, update status | Object Storage, PostgreSQL |
-| Outbox Publisher | Publish pending domain events to Kafka with retry | PostgreSQL, Kafka |
-| Integration Worker | ERP/CRM sync, retry, circuit breaker | Kafka, ERP/CRM APIs |
+| Auth Svc | Đăng nhập SSO/OIDC, kiểm tra JWT, refresh token | Redis session cache nếu cần |
+| User Svc | Profile, vai trò, thành viên nhóm, tùy chọn người dùng | PostgreSQL |
+| ws-gateway | Kết nối WebSocket, heartbeat, realtime delivery | Redis presence |
+| Chat Svc | Gửi tin nhắn, kiểm tra membership, lưu message/receipt, ghi outbox event | PostgreSQL, Outbox |
+| File Svc | Khởi tạo/hoàn tất attachment, pre-signed URL, vòng đời metadata | PostgreSQL, Object Storage, Outbox |
+| Search Svc | Search API, lọc theo quyền, hydrate kết quả | Elasticsearch, PostgreSQL |
+| Notify Svc | Chính sách push/email, retry, de-dup | Kafka, provider APIs |
+| Media Worker | Scan file, tạo thumbnail/transcode, cập nhật trạng thái | Object Storage, PostgreSQL |
+| Outbox Publisher | Publish domain event đang chờ lên Kafka kèm retry | PostgreSQL, Kafka |
+| Integration Worker | Đồng bộ ERP/CRM, retry, circuit breaker | Kafka, ERP/CRM APIs |
 
-## 21. Example Payloads
+## 21. Payload mẫu
 
-### 21.1 Send Message Request
+### 21.1 Request gửi tin nhắn
 
 ```json
 {
@@ -1193,7 +1193,7 @@ Database guidance:
 }
 ```
 
-### 21.2 Send Message Response
+### 21.2 Response gửi tin nhắn
 
 ```json
 {
@@ -1204,7 +1204,7 @@ Database guidance:
 }
 ```
 
-### 21.3 Kafka Event: message.created
+### 21.3 Kafka event: message.created
 
 ```json
 {
@@ -1218,61 +1218,61 @@ Database guidance:
 }
 ```
 
-## 22. Delivery Roadmap
+## 22. Lộ trình triển khai
 
-### Phase 1 - Platform Foundation
+### Phase 1 - Nền tảng hệ thống
 
 - DNS/WAF/LB.
 - Ingress Controller.
-- TLS certificate automation.
-- Namespace and NetworkPolicy.
+- Tự động hóa chứng chỉ TLS.
+- Namespace và NetworkPolicy.
 - CI/CD pipeline.
 - Container registry.
-- Observability baseline.
+- Nền tảng observability ban đầu.
 
-### Phase 2 - Realtime MVP
+### Phase 2 - MVP realtime
 
-- Auth/SSO integration.
-- User profile and membership.
+- Tích hợp Auth/SSO.
+- Profile người dùng và membership.
 - ws-gateway.
 - Chat API.
-- PostgreSQL message storage.
+- Lưu trữ message bằng PostgreSQL.
 - Redis presence.
-- Basic notification.
-- Basic search indexing.
+- Notification cơ bản.
+- Search indexing cơ bản.
 
-### Phase 3 - Enterprise Hardening
+### Phase 3 - Gia cố cho môi trường doanh nghiệp
 
-- RBAC policy refinement.
-- E2EE/key management decision.
-- ERP/CRM adapters.
+- Hoàn thiện RBAC policy.
+- Chốt phương án E2EE/key management.
+- Adapter ERP/CRM.
 - Audit log.
-- Security scan and PenTest.
-- HA database/broker setup.
-- SLO dashboard and alerting.
+- Security scan và PenTest.
+- Thiết lập database/broker HA.
+- Dashboard SLO và alerting.
 
-### Phase 4 - Optimization
+### Phase 4 - Tối ưu hóa
 
-- Load test for 10,000 concurrent users.
-- Kafka lag tuning.
-- PostgreSQL partitioning/index tuning.
-- Search relevance tuning.
-- Cost/performance optimization.
+- Load test cho 10.000 người dùng đồng thời.
+- Tuning Kafka lag.
+- Tuning partition/index PostgreSQL.
+- Tuning độ liên quan của kết quả tìm kiếm.
+- Tối ưu chi phí/hiệu năng.
 
-## 23. Conclusion
+## 23. Kết luận
 
 Giải pháp đề xuất sử dụng kiến trúc **Modular Cloud-Native** để đáp ứng yêu cầu của VNPT Internal Chat Platform:
 
-- Chat realtime 1-1 và group.
+- Chat realtime 1-1 và nhóm.
 - Latency mục tiêu ≤200ms.
-- Hỗ trợ ≥10,000 concurrent users.
-- Availability mục tiêu ≥99.9%.
-- Bảo mật theo TLS, encryption at rest, RBAC, audit và E2EE consideration.
-- Tích hợp ERP/CRM/SSO thông qua adapter và event-driven workflow.
+- Hỗ trợ ≥10.000 người dùng đồng thời.
+- Mục tiêu availability ≥99.9%.
+- Bảo mật theo TLS, encryption at rest, RBAC, audit và cân nhắc E2EE.
+- Tích hợp ERP/CRM/SSO thông qua adapter và workflow event-driven.
 - Dễ mở rộng, dễ bảo trì và phù hợp cả cloud/on-prem Kubernetes.
 
 Điểm quan trọng nhất của thiết kế là tách rõ:
 
-- **Realtime critical path** để trả nhanh cho người dùng.
+- **Realtime critical path** để phản hồi nhanh cho người dùng.
 - **Async processing path** để xử lý notification, search, media và integration.
 - **Cloud-native runtime** để scale, deploy, monitor và vận hành ổn định.
